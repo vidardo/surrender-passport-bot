@@ -102,6 +102,14 @@ function renderBookingProfiles() {
   `).join('');
 }
 
+function selectAllProfiles(checked) {
+  const checkboxes = document.querySelectorAll('#bookingProfiles input[type="checkbox"]');
+  checkboxes.forEach(cb => {
+    cb.checked = checked;
+  });
+  updateBookingConfig();
+}
+
 // Add profile form
 document.getElementById('profileForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -234,6 +242,53 @@ async function testProxy() {
   btn.textContent = 'Trova Proxy';
 }
 
+async function forceIPChange() {
+  const btn = document.getElementById('btnForceIP');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Bypass in corso...';
+
+  addLog('Richiedo nuovo tunnel IP...', 'info');
+
+  try {
+    const res = await fetch('/api/proxy/test-bypass');
+    const data = await res.json();
+    if (data.ok) {
+      addLog(`Bypass riuscito! Tunnel: ${data.proxy}`, 'success');
+    } else {
+      addLog(`Bypass fallito: ${data.error}`, 'error');
+    }
+  } catch (err) {
+    addLog(`Errore chiamata bypass: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+async function stopBot() {
+  const btn = document.getElementById('btnStopBot');
+  btn.disabled = true;
+  btn.textContent = 'Arresto...';
+
+  try {
+    const res = await fetch('/api/stop', { method: 'POST' });
+    const data = await res.json();
+    if (data.stopped) {
+      addLog('Bot arrestato correttamente!', 'success');
+    }
+  } catch (err) {
+    addLog('Errore arresto: ' + err.message, 'error');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Ferma Bot';
+}
+
+document.getElementById('btnTestProxy').addEventListener('click', testProxy);
+document.getElementById('btnForceIP').addEventListener('click', forceIPChange);
+document.getElementById('btnStopBot').addEventListener('click', stopBot);
+
 // --- Scheduler ---
 async function toggleScheduler(activate) {
   const endpoint = activate ? '/api/scheduler/start' : '/api/scheduler/stop';
@@ -330,6 +385,7 @@ socket.on('status', (data) => {
 });
 
 socket.on('captcha', (data) => {
+  playAudio('audioNotify');
   const captchaArea = document.getElementById('captchaArea');
   const captchaImage = document.getElementById('captchaImage');
   const captchaInput = document.getElementById('captchaInput');
@@ -370,6 +426,9 @@ socket.on('captcha', (data) => {
 });
 
 socket.on('booking-result', (data) => {
+  if (data.success) playAudio('audioSuccess');
+  else playAudio('audioError');
+
   const status = data.success ? 'success' : 'error';
   const msg = data.success
     ? `PRENOTATO: ${data.profileId}`
@@ -420,6 +479,14 @@ function showResults(results) {
 }
 
 // --- Utility ---
+function playAudio(id) {
+  const audio = document.getElementById(id);
+  if (audio) {
+    audio.currentTime = 0;
+    audio.play().catch(e => console.log('Audio playback blocked by browser. Click anywhere to enable.'));
+  }
+}
+
 function escapeHtml(str) {
   if (!str) return '';
   const div = document.createElement('div');

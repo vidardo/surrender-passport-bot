@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Appointment Bot - CGI Milano</title>
-  <link rel="stylesheet" href="style.css?v=1.2">
+  <link rel="stylesheet" href="style.css?v=1.3">
 </head>
 
 <body>
@@ -96,8 +96,9 @@
           <select id="serviceType" class="form-control" onchange="updateBookingConfig()">
             <option value="passport application">Passport Application</option>
             <option value="surrender">Surrender of Indian Passport</option>
-            <option value="miscellaneous">Miscellaneous Services</option>
-            <option value="evisa">e-Visa</option>
+            <option value="oci">OCI (Overseas Citizen of India)</option>
+            <option value="visa">VISA Application</option>
+            <option value="miscellaneous">Miscellaneous Service</option>
           </select>
         </div>
 
@@ -109,6 +110,10 @@
 
         <div class="form-group">
           <label>Seleziona Profili da Prenotare</label>
+          <div style="margin-bottom: 8px;">
+            <button class="btn btn-sm btn-secondary" onclick="selectAllProfiles(true)">Seleziona Tutti</button>
+            <button class="btn btn-sm btn-secondary" onclick="selectAllProfiles(false)">Deseleziona Tutti</button>
+          </div>
           <div id="bookingProfiles" class="booking-profiles">
             <p class="empty-state">Nessun profilo disponibile</p>
           </div>
@@ -125,10 +130,11 @@
           <label>Proxy / VPN (se il sito si blocca alle 19:30)</label>
           <div style="display:flex; gap:8px; align-items:center">
             <input type="text" id="proxyUrl" placeholder="Automatico - il bot trova un proxy da solo" style="flex:1">
-            <button class="btn btn-secondary" onclick="testProxy()" id="btnTestProxy">Trova Proxy</button>
+            <button class="btn btn-secondary" id="btnTestProxy">Trova Proxy</button>
+            <button class="btn btn-warning" id="btnForceIP">Test Bypass IP</button>
           </div>
           <small>Il bot cerca automaticamente un proxy gratuito quando il sito si blocca. Puoi anche cercarne uno adesso
-            premendo "Trova Proxy".</small>
+            premendo "Trova Proxy". Premendo "Test Bypass IP" simuli il salto forzato dell'IP.</small>
           <span id="proxyStatus" style="display:block; margin-top:4px; font-size:0.85rem"></span>
         </div>
       </div>
@@ -152,9 +158,14 @@
       <div class="card">
         <h3>Avvio Manuale</h3>
         <p>Premi per avviare il bot immediatamente (per test o uso manuale)</p>
-        <button class="btn btn-primary btn-large" onclick="startManual()">
-          AVVIA ADESSO
-        </button>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary btn-large" style="flex:1" onclick="startManual()">
+            AVVIA ADESSO
+          </button>
+          <button class="btn btn-danger btn-large" style="flex:1" id="btnStopBot">
+            FERMA BOT (STOP)
+          </button>
+        </div>
       </div>
     </section>
 
@@ -193,7 +204,14 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=1.2"></script>
+  <script src="app.js?v=1.3"></script>
+
+  <!-- Sound Notifications -->
+  <audio id="audioNotify" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"
+    preload="auto"></audio>
+  <audio id="audioSuccess" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3"
+    preload="auto"></audio>
+  <audio id="audioError" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" preload="auto"></audio>
 </body>
 
 </html>

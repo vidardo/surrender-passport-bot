@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const schedule = require('node-schedule');
 const { v4: uuidv4 } = require('uuid');
-const { runBooking } = require('./automation');
+const { runBooking, runBookingMainLoop } = require('./automation');
 const { extractPassportData } = require('./ocr');
 const { findWorkingProxy, getReadyProxy, prewarmProxies, fetchProxyList } = require('./proxy');
 
@@ -53,6 +53,7 @@ let bookingConfig = {
   serviceType: 'passport application'
 };
 let currentBookingStatus = null;
+let activeBrowser = null;
 
 // --- Helper functions ---
 function loadProfiles() {
@@ -155,6 +156,31 @@ app.post('/api/config', (req, res) => {
   res.json(bookingConfig);
 });
 
+// Test Bypass IP - launches browser with a new proxy to prove IP change
+app.get('/api/proxy/test-bypass', async (req, res) => {
+  try {
+    io.emit('status', { type: 'log', message: 'Inizio test BYPASS IP...' });
+    const proxy = await getReadyProxy(io);
+    if (!proxy) {
+      return res.status(500).json({ error: 'Nessun proxy pronto. Riprova tra poco.' });
+    }
+
+    // Launching browser with proxy
+    const { launchBrowser } = require('./automation');
+    const browser = await launchBrowser(proxy, io);
+
+    // Just keep it open for the user to see or navigate
+    const page = await browser.newPage();
+    await page.goto('https://www.cgimilan.gov.in/apt/appointment.php', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(e => {
+      io.emit('status', { type: 'warning', message: 'Il caricamento del sito tramite proxy è lento, ma il tunnel è attivo.' });
+    });
+
+    res.json({ ok: true, proxy });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Activate scheduler
 app.post('/api/scheduler/start', (req, res) => {
   if (schedulerJob) schedulerJob.cancel();
@@ -195,10 +221,39 @@ app.post('/api/scheduler/stop', (req, res) => {
 });
 
 // Manual start (test button)
-app.post('/api/start', (req, res) => {
+app.post('/api/start', async (req, res) => {
+  if (currentBookingStatus && currentBookingStatus.running) {
+    console.log('[MANUAL] Bot gia in esecuzione, lo riavvio...');
+    try {
+      if (activeBrowser) {
+        await activeBrowser.close().catch(() => { });
+        activeBrowser = null;
+      }
+    } catch (e) { }
+  }
+
   console.log('[MANUAL] Avvio manuale prenotazione...');
   startBookingProcess();
   res.json({ started: true });
+});
+
+// Stop booking (Force Close)
+app.post('/api/stop', async (req, res) => {
+  console.log('[MANUAL] Richiesta arresto bot...');
+  try {
+    if (activeBrowser) {
+      await activeBrowser.close().catch(() => { });
+      activeBrowser = null;
+      io.emit('status', { type: 'error', message: '🛑 BOT FERMATO MANUALMENTE' });
+    }
+    if (currentBookingStatus) {
+      currentBookingStatus.running = false;
+    }
+    res.json({ stopped: true });
+  } catch (err) {
+    console.log('Stop error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Get status
@@ -250,7 +305,7 @@ async function startBookingProcess() {
   io.emit('status', { type: 'started', profiles: selectedProfiles.length });
 
   try {
-    await runBooking({
+    activeBrowser = await runBooking({
       profiles: selectedProfiles,
       preferredDate: bookingConfig.preferredDate,
       autoRetry: bookingConfig.autoRetry,
@@ -281,11 +336,43 @@ async function startBookingProcess() {
         }
       }
     });
+
+    if (activeBrowser) {
+      await runBookingMainLoop(activeBrowser, {
+        profiles: selectedProfiles,
+        preferredDate: bookingConfig.preferredDate,
+        autoRetry: bookingConfig.autoRetry,
+        io,
+        onCaptcha: (imageBase64) => {
+          return new Promise((resolve) => {
+            io.emit('captcha', { image: imageBase64 });
+            const handler = (data) => {
+              io.off('captcha-response', handler);
+              resolve(data.code);
+            };
+            io.on('captcha-response', handler);
+          });
+        },
+        onResult: (profileId, result) => {
+          currentBookingStatus.results.push({ profileId, ...result });
+          io.emit('booking-result', { profileId, ...result });
+
+          const allProfiles = loadProfiles();
+          const pIdx = allProfiles.findIndex(p => p.id === profileId);
+          if (pIdx !== -1) {
+            allProfiles[pIdx].status = result.success ? 'prenotato' : 'manca';
+            saveProfiles(allProfiles);
+          }
+        },
+        serviceType: bookingConfig.serviceType
+      });
+    }
   } catch (err) {
     console.error('[BOT] Errore:', err.message);
     io.emit('status', { type: 'error', message: err.message });
   }
 
+  activeBrowser = null;
   currentBookingStatus.running = false;
   currentBookingStatus.finishedAt = new Date().toISOString();
   io.emit('status', { type: 'finished', results: currentBookingStatus.results });
