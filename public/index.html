@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appointment Bot - CGI Milano</title>
+  <link rel="stylesheet" href="style.css?v=1.2">
+</head>
+
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <h1>Appointment Bot</h1>
+      <p class="subtitle">CGI Milano - Gestione Appuntamenti Consolari</p>
+      <div id="clock" class="clock"></div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="profiles">Profili</button>
+      <button class="tab" data-tab="booking">Prenotazione</button>
+      <button class="tab" data-tab="monitor">Monitor Live</button>
+    </nav>
+
+    <!-- TAB: Profiles -->
+    <section id="tab-profiles" class="tab-content active">
+      <div class="section-header">
+        <h2>Gestione Profili</h2>
+      </div>
+
+      <!-- Add Profile Form -->
+      <div class="card">
+        <h3>Aggiungi Profilo</h3>
+
+        <!-- Upload passport -->
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="passportFile" accept="image/*,.pdf" hidden>
+          <button class="btn btn-secondary" onclick="document.getElementById('passportFile').click()">
+            Carica Foto Passaporto (OCR)
+          </button>
+          <span id="uploadStatus" class="upload-status"></span>
+          <small style="display:block; margin-top:8px; color:#94a3b8">Per OCR automatico usa foto JPG/PNG. Per PDF
+            scannerizzati inserisci i dati a mano qui sotto.</small>
+        </div>
+
+        <!-- Manual input form -->
+        <form id="profileForm" class="profile-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nome Completo *</label>
+              <input type="text" name="name" required placeholder="Es. RAJESH KUMAR">
+            </div>
+            <div class="form-group">
+              <label>Data di Nascita *</label>
+              <input type="text" name="dob" required placeholder="DD/MM/YYYY">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Numero Passaporto *</label>
+              <input type="text" name="passport" required placeholder="Es. J1234567" minlength="6">
+            </div>
+            <div class="form-group">
+              <input type="hidden" name="arn" value="">
+              <label>Email</label>
+              <input type="email" name="email" value="kmrnnwr11@gmail.com" readonly style="opacity:0.7">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Telefono *</label>
+              <input type="tel" name="phone" required placeholder="+39 xxx xxx xxxx">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Salva Profilo</button>
+        </form>
+      </div>
+
+      <!-- Profile List -->
+      <div class="card">
+        <h3>Profili Salvati</h3>
+        <div id="profileList" class="profile-list">
+          <p class="empty-state">Nessun profilo salvato. Aggiungi il primo!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Booking -->
+    <section id="tab-booking" class="tab-content">
+      <div class="card">
+        <h3>Configurazione Prenotazione</h3>
+        <div class="form-group">
+          <label>Tipo di Servizio</label>
+          <select id="serviceType" class="form-control" onchange="updateBookingConfig()">
+            <option value="passport application">Passport Application</option>
+            <option value="surrender">Surrender of Indian Passport</option>
+            <option value="miscellaneous">Miscellaneous Services</option>
+            <option value="evisa">e-Visa</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Data Preferita</label>
+          <input type="date" id="preferredDate">
+          <small>Lascia vuoto per selezionare la prima data disponibile</small>
+        </div>
+
+        <div class="form-group">
+          <label>Seleziona Profili da Prenotare</label>
+          <div id="bookingProfiles" class="booking-profiles">
+            <p class="empty-state">Nessun profilo disponibile</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>
+            <input type="checkbox" id="autoRetry" checked>
+            Auto-retry (riprova automaticamente se fallisce, max 10 tentativi)
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label>Proxy / VPN (se il sito si blocca alle 19:30)</label>
+          <div style="display:flex; gap:8px; align-items:center">
+            <input type="text" id="proxyUrl" placeholder="Automatico - il bot trova un proxy da solo" style="flex:1">
+            <button class="btn btn-secondary" onclick="testProxy()" id="btnTestProxy">Trova Proxy</button>
+          </div>
+          <small>Il bot cerca automaticamente un proxy gratuito quando il sito si blocca. Puoi anche cercarne uno adesso
+            premendo "Trova Proxy".</small>
+          <span id="proxyStatus" style="display:block; margin-top:4px; font-size:0.85rem"></span>
+        </div>
+      </div>
+
+      <!-- Scheduler -->
+      <div class="card">
+        <h3>Programmazione Automatica</h3>
+        <p>Il bot si avviera automaticamente ogni sera alle <strong>19:29:50</strong></p>
+        <div class="scheduler-controls">
+          <button id="btnSchedulerStart" class="btn btn-success" onclick="toggleScheduler(true)">
+            Attiva Scheduler
+          </button>
+          <button id="btnSchedulerStop" class="btn btn-danger" onclick="toggleScheduler(false)" style="display:none">
+            Disattiva Scheduler
+          </button>
+          <span id="schedulerStatus" class="scheduler-status">Inattivo</span>
+        </div>
+      </div>
+
+      <!-- Manual Start -->
+      <div class="card">
+        <h3>Avvio Manuale</h3>
+        <p>Premi per avviare il bot immediatamente (per test o uso manuale)</p>
+        <button class="btn btn-primary btn-large" onclick="startManual()">
+          AVVIA ADESSO
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB: Monitor -->
+    <section id="tab-monitor" class="tab-content">
+      <!-- Captcha Area -->
+      <div id="captchaArea" class="card captcha-area" style="display:none">
+        <h3>CAPTCHA - Inserisci il Codice</h3>
+        <div class="captcha-container">
+          <img id="captchaImage" class="captcha-image" alt="Captcha">
+          <div class="captcha-input-area">
+            <p id="captchaSuggestion" style="display:none">
+              Suggerimento OCR: <strong id="captchaSuggestionText"></strong>
+              <small>(invio automatico tra <span id="captchaCountdown">8</span>s)</small>
+            </p>
+            <input type="text" id="captchaInput" placeholder="Digita il codice qui..." autofocus>
+            <button class="btn btn-success" onclick="submitCaptcha()">INVIA</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Log -->
+      <div class="card">
+        <h3>Log in Tempo Reale</h3>
+        <div id="liveLog" class="live-log">
+          <div class="log-entry log-info">In attesa di avvio...</div>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div id="resultsArea" class="card" style="display:none">
+        <h3>Risultati</h3>
+        <div id="resultsList" class="results-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js?v=1.2"></script>
+</body>
+
+</html>

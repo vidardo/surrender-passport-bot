@@ -1,0 +1,9 @@
+node_modules/
+uploads/
+screenshots/
+eng.traineddata
+data/
+.env
+passports.json
+passport\ all/
+*.pdf
