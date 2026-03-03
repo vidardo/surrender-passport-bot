@@ -263,11 +263,45 @@ async function bookSingleProfile(browser, profile, preferredDate, autoRetry, io,
         const success = checkSuccess(pageContent);
 
         if (success) {
+          // Extra step: extract appointment date and time
+          const appointmentDetails = await page.evaluate(() => {
+            let date = '';
+            let time = '';
+            const allElements = document.querySelectorAll('td, div, span, p');
+            for (let i = 0; i < allElements.length; i++) {
+              const text = allElements[i].textContent.trim();
+              if (text.includes('Appointment Date')) {
+                // Try to find the date in the next element or within the same element
+                const match = text.match(/\d{2}-\d{2}-\d{4}/);
+                if (match) date = match[0];
+                else if (allElements[i + 1]) {
+                  const nextMatch = allElements[i + 1].textContent.trim().match(/\d{2}-\d{2}-\d{4}/);
+                  if (nextMatch) date = nextMatch[0];
+                }
+              }
+              if (text.includes('Time-Slot of Appointment') || text.includes('Time-Slot')) {
+                const match = text.match(/\d{2}:\d{2}\s*-\s*\d{2}:\d{2}/);
+                if (match) time = match[0];
+                else if (allElements[i + 1]) {
+                  const nextMatch = allElements[i + 1].textContent.trim().match(/\d{2}:\d{2}\s*-\s*\d{2}:\d{2}/);
+                  if (nextMatch) time = nextMatch[0];
+                }
+              }
+            }
+            return { date, time };
+          });
+
           io.emit('status', {
             type: 'success',
-            message: `PRENOTATO! Appuntamento confermato per ${profile.name}!`
+            message: `PRENOTATO! Appuntamento confermato per ${profile.name} il ${appointmentDetails.date} alle ${appointmentDetails.time}!`
           });
-          return { success: true, screenshot: screenshotPath, attempts };
+          return {
+            success: true,
+            screenshot: screenshotPath,
+            attempts,
+            appointmentDate: appointmentDetails.date,
+            appointmentTime: appointmentDetails.time
+          };
         }
 
         const errorMsg = await extractError(page);

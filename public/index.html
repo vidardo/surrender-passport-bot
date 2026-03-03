@@ -80,9 +80,20 @@
 
       <!-- Profile List -->
       <div class="card">
-        <h3>Profili Salvati</h3>
+        <h3>Lista Profili in Coda</h3>
+        <p>Aggiungi le persone per cui vuoi prenotare l'appuntamento. (Vengono salvati e non li perdi ricaricando la
+          pagina)</p>
         <div id="profileList" class="profile-list">
-          <p class="empty-state">Nessun profilo salvato. Aggiungi il primo!</p>
+          <!-- Profiles will be loaded here -->
+        </div>
+      </div>
+
+      <!-- Booked Profiles Card -->
+      <div class="card" style="margin-top: 20px;">
+        <h3 style="color: #10b981;">✅ Appuntamenti Confermati</h3>
+        <p>Persone per cui l'appuntamento è già stato preso con successo.</p>
+        <div id="bookedProfileList" class="profile-list">
+          <p class="empty-state">Nessun appuntamento completato ancora.</p>
         </div>
       </div>
     </section>

@@ -36,36 +36,64 @@ async function loadProfiles() {
 
 function renderProfiles() {
   const list = document.getElementById('profileList');
-  if (profiles.length === 0) {
-    list.innerHTML = '<p class="empty-state">Nessun profilo salvato. Aggiungi il primo!</p>';
-    return;
+  const bookedList = document.getElementById('bookedProfileList');
+
+  const pendingProfiles = profiles.filter(p => p.status !== 'prenotato');
+  const bookedProfiles = profiles.filter(p => p.status === 'prenotato');
+
+  // Render Pending Profiles
+  if (pendingProfiles.length === 0) {
+    list.innerHTML = '<p class="empty-state">Nessuna persona in coda di prenotazione.</p>';
+  } else {
+    list.innerHTML = pendingProfiles.map(p => {
+      let statusBadge = '<span class="badge badge-pending">Da Prenotare</span>';
+      if (p.status === 'manca') {
+        statusBadge = '<span class="badge badge-danger">Manca / Fallito</span>';
+      }
+
+      return `
+      <div class="profile-item">
+        <div class="profile-info">
+          <div class="profile-name">
+            ${escapeHtml(p.name)}
+            ${statusBadge}
+          </div>
+          <div class="profile-details">
+            Passaporto: ${escapeHtml(p.passport)} | DOB: ${escapeHtml(p.dob)} | Email: ${escapeHtml(p.email)}
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button class="btn btn-small btn-danger" onclick="deleteProfile('${p.id}')">Elimina</button>
+        </div>
+      </div>
+    `}).join('');
   }
 
-  list.innerHTML = profiles.map(p => {
-    let statusBadge = '<span class="badge badge-pending">Da Prenotare</span>';
-    if (p.status === 'prenotato') {
-      statusBadge = '<span class="badge badge-success">Prenotato</span>';
-    } else if (p.status === 'manca') {
-      statusBadge = '<span class="badge badge-danger">Manca / Fallito</span>';
+  // Render Booked Profiles
+  if (bookedList) {
+    if (bookedProfiles.length === 0) {
+      bookedList.innerHTML = '<p class="empty-state">Nessun appuntamento completato ancora.</p>';
+    } else {
+      bookedList.innerHTML = bookedProfiles.map(p => {
+        const dateStr = p.appointmentDate ? `🕒 ${escapeHtml(p.appointmentDate)} a ${escapeHtml(p.appointmentTime)}` : '✅ Completato';
+        return `
+        <div class="profile-item" style="border-left: 4px solid #10b981; background: #0f172a;">
+          <div class="profile-info">
+            <div class="profile-name" style="color: #10b981;">
+              ${escapeHtml(p.name)}
+              <span class="badge badge-success">${dateStr}</span>
+            </div>
+            <div class="profile-details">
+              Passaporto: ${escapeHtml(p.passport)} | Email: ${escapeHtml(p.email)}
+            </div>
+          </div>
+          <div class="profile-actions">
+            <button class="btn btn-small btn-danger" onclick="deleteProfile('${p.id}')">Rimuovi</button>
+          </div>
+        </div>
+      `}).join('');
     }
-
-    return `
-    <div class="profile-item">
-      <div class="profile-info">
-        <div class="profile-name">
-          ${escapeHtml(p.name)}
-          ${statusBadge}
-        </div>
-        <div class="profile-details">
-          Passaporto: ${escapeHtml(p.passport)} | DOB: ${escapeHtml(p.dob)} | Email: ${escapeHtml(p.email)}
-        </div>
-      </div>
-      <div class="profile-actions">
-        <button class="btn btn-small" onclick="toggleStatus('${p.id}')">Cambia Stato</button>
-        <button class="btn btn-small btn-danger" onclick="deleteProfile('${p.id}')">Elimina</button>
-      </div>
-    </div>
-  `}).join('');
+  }
 }
 
 async function toggleStatus(id) {
@@ -86,12 +114,14 @@ async function toggleStatus(id) {
 
 function renderBookingProfiles() {
   const container = document.getElementById('bookingProfiles');
-  if (profiles.length === 0) {
-    container.innerHTML = '<p class="empty-state">Nessun profilo disponibile. Aggiungine uno nella tab Profili.</p>';
+  const pendingProfiles = profiles.filter(p => p.status !== 'prenotato');
+
+  if (pendingProfiles.length === 0) {
+    container.innerHTML = '<p class="empty-state">Non ci sono persone da prenotare.</p>';
     return;
   }
 
-  container.innerHTML = profiles.map(p => `
+  container.innerHTML = pendingProfiles.map(p => `
     <label class="booking-profile-item">
       <input type="checkbox" value="${p.id}" checked onchange="updateBookingConfig()">
       <div>

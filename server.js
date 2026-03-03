@@ -332,6 +332,10 @@ async function startBookingProcess() {
         const pIdx = allProfiles.findIndex(p => p.id === profileId);
         if (pIdx !== -1) {
           allProfiles[pIdx].status = result.success ? 'prenotato' : 'manca';
+          if (result.success) {
+            allProfiles[pIdx].appointmentDate = result.appointmentDate || '';
+            allProfiles[pIdx].appointmentTime = result.appointmentTime || '';
+          }
           saveProfiles(allProfiles);
         }
       }
@@ -361,6 +365,10 @@ async function startBookingProcess() {
           const pIdx = allProfiles.findIndex(p => p.id === profileId);
           if (pIdx !== -1) {
             allProfiles[pIdx].status = result.success ? 'prenotato' : 'manca';
+            if (result.success) {
+              allProfiles[pIdx].appointmentDate = result.appointmentDate || '';
+              allProfiles[pIdx].appointmentTime = result.appointmentTime || '';
+            }
             saveProfiles(allProfiles);
           }
         },
